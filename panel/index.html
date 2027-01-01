@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="./panel.css" />
+  </head>
+  <body>
+    <template id="pane">
+      <section class="pane">
+        <header>
+          <select data-ref="device"></select>
+          <select data-ref="app"></select>
+          <select data-ref="level">
+            <option value="V">Verbose</option>
+            <option value="D">Debug</option>
+            <option value="I">Info</option>
+            <option value="W">Warn</option>
+            <option value="E">Error</option>
+            <option value="F">Assert</option>
+          </select>
+          <input data-ref="query" type="search" spellcheck="false" autocomplete="off" />
+        </header>
+        <div class="body">
+          <nav data-ref="tools" role="toolbar"></nav>
+          <div class="logs">
+            <main data-ref="list" tabindex="0">
+              <div class="space" data-ref="space"><div class="rows" data-ref="rows"></div></div>
+            </main>
+            <p class="empty" data-ref="empty" hidden></p>
+            <form class="menu" data-ref="menu" hidden></form>
+            <section class="detail" data-ref="detail" hidden>
+              <div class="detail-top"><span data-ref="detailHead"></span><button data-ref="detailClose"></button></div>
+              <pre data-ref="detailText"></pre>
+            </section>
+          </div>
+        </div>
+        <footer data-ref="status" role="status"></footer>
+        <input data-ref="file" type="file" hidden />
+      </section>
+    </template>
+    <script type="module" src="./panel.js"></script>
+  </body>
+</html>

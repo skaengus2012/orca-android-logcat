@@ -1,0 +1,42 @@
+# android Logcat
+
+Android Studio style Logcat in Orca's right sidebar, streamed with `adb logcat`.
+
+- Device, app and minimum level pickers. App and level are filtered on the device.
+- Filter: words, `tag:` `message:` `pid:`; `=:` exact, `~:` regular expression, `-` to exclude,
+  quotes for spaces. Example: `tag:OkHttp -message:"200 OK"`.
+- Click a line for its full message or stack trace.
+- Toolbar, in Android Studio's order: clear (also the device's buffer), pause, restart, scroll to
+  end, up/down the stack trace, soft-wrap, import, export, formatting, split, Proguard mapping,
+  screenshot, screen recording. Captures are saved to Downloads.
+- Export writes `threadtime` text; import reads that and Android Studio's `.logcat` files.
+
+Level colors follow the editor color scheme chosen in Android Studio, edits included, and are read when
+the panel opens or regains focus. Without edits they are Android Studio's defaults.
+
+adb is found from the plugin's `adb path` setting, `ANDROID_HOME`, the default SDK folder or `PATH`.
+
+## Install
+
+```sh
+orca plugin install skaengus2012/orca-android-logcat
+```
+
+## Power use
+
+adb runs only while the panel is on screen. The panel keeps one `logcat.pull` request waiting; when
+they stop (tab switched, sidebar closed, window hidden or covered, paused), the worker kills its adb
+processes within about 6 seconds. Showing the panel again reads what was missed from the device's
+own buffer. Devices are watched with `adb track-devices`, not polled. A screen
+recording is the exception: it goes on while hidden, for at most 3 minutes. The shared adb server is left
+running, since Android Studio uses it too.
+
+## Develop
+
+`src/worker.ts` runs adb, `panel/` draws. No build step.
+
+```sh
+orca plugin test .
+orca plugin dev watch .
+orca plugin install .   # after changes, to update the installed copy
+```
