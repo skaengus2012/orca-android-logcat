@@ -1,5 +1,7 @@
 # android Logcat
 
+**English** | [한국어](README.ko.md)
+
 Android Studio style Logcat in Orca's right sidebar, streamed with `adb logcat`.
 
 <picture>
