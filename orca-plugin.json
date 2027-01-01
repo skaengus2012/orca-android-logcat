@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "android-logcat",
   "name": "android Logcat",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Live Android Logcat in an Orca editor tab. Stream adb logs, filter by device, app, level, tag, message or PID, inspect crash traces, and capture screenshots or screen recordings.",
   "icon": "assets/icon.png",
   "cover": {
