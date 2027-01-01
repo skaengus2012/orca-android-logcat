@@ -2,6 +2,11 @@
 
 Android Studio style Logcat in Orca's right sidebar, streamed with `adb logcat`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png" />
+  <img src="docs/screenshot-light.png" width="880" alt="The Logcat panel: device, app and level pickers, a filter, the toolbar, colored log lines and the stack trace of a selected crash" />
+</picture>
+
 - Device, app and minimum level pickers. App and level are filtered on the device.
 - Filter: words, `tag:` `message:` `pid:`; `=:` exact, `~:` regular expression, `-` to exclude,
   quotes for spaces. Example: `tag:OkHttp -message:"200 OK"`.
