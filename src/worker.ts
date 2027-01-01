@@ -3,8 +3,8 @@
 // polled: with no log output and no device change, the only timer is one HOLD_MS per open panel.
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { createCapture, type Failed, type Saved } from './capture'
-import { createMapping } from './mapping'
+import { createCapture, type Failed, type Pending, type Saved } from './capture'
+import { createMapping, type MappingPart } from './mapping'
 import { readStudioColors } from './studio'
 import { findAdb, parseDevices, parsePackages, shell, takeFrames, uidNumber, type Device } from './adb'
 
@@ -100,9 +100,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     rev++
     for (const session of sessions.values()) session.answer?.()
   }
-  const capture = createCapture(changed)
+  const capture = createCapture(changed, {
+    get: async () => ((await orca.storage.get('recordings')) as Pending[] | null) ?? [],
+    set: (pending) => orca.storage.set('recordings', pending)
+  })
   const mapping = createMapping(orca)
-  finishCapture = capture.stopAll
+  finishCapture = capture.quit
 
   function setDevices(next: Device[]) {
     devices = next
@@ -120,7 +123,9 @@ export default function activate(orca: OrcaWorkerApi): void {
       try {
         const { frames, rest } = takeFrames(Buffer.concat([buffer, chunk]))
         buffer = rest
-        if (frames.length) setDevices(parseDevices(frames[frames.length - 1]))
+        if (!frames.length) return
+        setDevices(parseDevices(frames[frames.length - 1]))
+        void capture.recover(adb, devices.filter((d) => d.state === 'device').map((d) => d.serial))
       } catch (error) {
         errors = String(error)
         child.kill()
@@ -291,6 +296,10 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('logcat.pull', async (raw, { panel, signal }) => {
     const input = raw as PullInput
+    // Both end up in adb's arguments.
+    if (!/^[VDIWEF]$/.test(input.level) || (input.since !== null && !/^\d+(\.\d+)?$/.test(input.since))) {
+      throw new Error('Unexpected level or time')
+    }
     const [adb] = await Promise.all([adbPath(), mapping.ready])
     if (signal.aborted) return null
     if (!adb) return { status: 'no-adb', run: 0, text: '', dropped: 0, rev, devices: [], message: '', recording: null, saved: null, failed: null, mapping: null, mappingRev: mapping.rev() }
@@ -386,7 +395,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('logcat.reveal', () => (capture.reveal(), null))
   // A mapping comes in pieces, since one message holds 1 MiB. `name: null` forgets it.
   orca.panels.handle('logcat.mapping', async (raw) => {
-    const part = raw as { name: string | null; text: string; first: boolean; last: boolean }
+    const part = raw as MappingPart
     await mapping.receive(part)
     if (part.last) {
       // Every stream starts again, to read its lines with the new names.

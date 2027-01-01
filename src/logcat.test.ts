@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import { compileQuery, countRows, deviceNames, firstDevice, nextFrame, parseFile, parseLine, Resume, studioCss, toText } from '../panel/logs.js'
-import { createCapture, pngFrom } from './capture'
+import { createCapture, pngFrom, type Pending } from './capture'
+import { createMapping } from './mapping'
 import { parseDevices, parsePackages, takeFrames, uidNumber } from './adb'
 import { Mapping } from './retrace'
 import { readStudioColors } from './studio'
@@ -220,6 +221,96 @@ test('a recording that never started says why', async () => {
   await until(() => capture.failed())
   assert.equal(capture.failed()!.message, 'Unable to get output buffers')
   assert.equal(capture.failed()!.remote, null)
+})
+
+test('a worker that stops leaves the recording to the next one', async () => {
+  const fake = fakeAdb(`*'pkill -2'*) touch $D/stopped ;;
+  *screenrecord*) while [ ! -f $D/stopped ]; do sleep 0.05; done ;;
+  pull*) echo "$3" > $D/local; if [ -f $D/fast ]; then echo video > "$3"; else echo part > "$3"; exec sleep 5; fi ;;`)
+  let kept: Pending[] = []
+  const store = { get: async () => kept, set: async (next: Pending[]) => void (kept = structuredClone(next)) }
+  const local = () => readFileSync(join(fake.dir, 'local'), 'utf8').trim()
+
+  // Stopped while recording: the device is told, and nothing is copied any more.
+  const first = createCapture(() => {}, store)
+  first.record(fake.adb, 'S1')
+  await sleep(200)
+  let at = Date.now()
+  await first.quit()
+  assert.ok(Date.now() - at < 1_900)
+  assert.ok(fake.has('stopped'))
+  await until(() => !first.recording())
+  assert.ok(!fake.has('local'))
+  assert.equal(kept.length, 1)
+
+  // Stopped while copying: no partial file stays, and the recording is still to be fetched.
+  const second = createCapture(() => {}, store)
+  await second.recover(fake.adb, ['OTHER'])
+  assert.ok(!fake.has('local'))
+  void second.recover(fake.adb, ['S1'])
+  await until(() => fake.has('local') && existsSync(local()) && readFileSync(local(), 'utf8'))
+  at = Date.now()
+  await second.quit()
+  assert.ok(Date.now() - at < 1_900)
+  assert.ok(!existsSync(local()))
+  assert.equal(second.failed(), null)
+  assert.equal(kept.length, 1)
+
+  writeFileSync(join(fake.dir, 'fast'), '')
+  const third = createCapture(() => {}, store)
+  await third.recover(fake.adb, ['S1'])
+  assert.equal(readFileSync(third.saved()!.path, 'utf8'), 'video\n')
+  assert.deepEqual(kept, [])
+})
+
+test('fetches each recording that was left once', async () => {
+  const fake = fakeAdb(`pull*) echo "$2" >> $D/pulls; sleep 0.1; echo video > "$3" ;;`)
+  let kept: Pending[] = ['a', 'b', 'c'].map((remote) => ({ serial: 'S1', remote }))
+  const capture = createCapture(() => {}, { get: async () => kept, set: async (next) => void (kept = structuredClone(next)) })
+  await Promise.all([capture.recover(fake.adb, ['S1']), capture.recover(fake.adb, ['S1'])])
+  assert.deepEqual(readFileSync(join(fake.dir, 'pulls'), 'utf8').trim().split('\n').sort(), ['a', 'b', 'c'])
+  assert.deepEqual(kept, [])
+})
+
+test('captures of one second do not replace each other', async () => {
+  const fake = fakeAdb(`*screencap*) printf '\\211PNG\\r\\n\\032\\n'; echo $$ ;;`)
+  const capture = createCapture(() => {})
+  const paths = new Set<string>()
+  for (let i = 0; i < 4; i++) {
+    await capture.screenshot(fake.adb, 'S1')
+    paths.add(capture.saved()!.path)
+  }
+  assert.equal(paths.size, 4)
+  assert.equal(new Set([...paths].map((path) => readFileSync(path, 'latin1'))).size, 4)
+})
+
+test('two mappings loaded at once do not mix', async () => {
+  const data: Record<string, unknown> = {}
+  const storage = { get: async (key: string) => data[key] ?? null, set: async (key: string, value: unknown) => void (data[key] = value) }
+  const mapping = createMapping({ storage } as any)
+  const send = (upload: string, text: string, first: boolean, last: boolean) => mapping.receive({ upload, name: upload, text, first, last })
+  const head = '01-01 10:00:00.000  1  1 E T : '
+  const name = async () => (await mapping.load())!.retrace(`${head}Caused by: a.b: bad`)[0]
+  await Promise.all([
+    send('A', 'com.a.One -> a.b:\n', true, false), send('B', 'com.b.One -> a.b:\n', true, false),
+    send('A', 'com.a.Two -> a.c:\n', false, false), send('B', 'com.b.Two -> a.c:\n', false, true)
+  ])
+  assert.equal(mapping.name(), 'B')
+  assert.match(await name(), /com\.b\.One/)
+  await send('A', 'com.a.Three -> a.d:\n', false, true)
+  assert.equal(mapping.name(), 'A')
+  assert.match(await name(), /com\.a\.One/)
+  assert.equal((await mapping.load())!.size, 3)
+  await assert.rejects(send('C', 'late', false, true), /interrupted/)
+  await mapping.receive({ name: null, text: '', first: true, last: true })
+})
+
+test('refuses a level or time that is none', async () => {
+  const worker = await mountWorker(main, { host: mockHost({ settings: { adbPath: '/nowhere/adb' } }) })
+  const pull = (input: object) => worker.request('logcat.pull', { view: 'a', stream: 's', serial: 'S1', pkg: null, level: 'V', since: null, rev: 0, ...input } as any)
+  assert.equal(((await pull({ since: '1700000000.123' })) as any).status, 'no-adb')
+  for (const bad of [{ level: 'V *:S' }, { since: '-c' }]) await assert.rejects(pull(bad))
+  await worker.deactivate()
 })
 
 test('finds the PNG after a multiple-display warning', () => {

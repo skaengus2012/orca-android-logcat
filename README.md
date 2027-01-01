@@ -13,7 +13,8 @@ Live Android Logcat in an Orca editor tab. Stream `adb logcat`, filter by device
 - Click a line for its full message or stack trace.
 - Toolbar, in Android Studio's order: clear (also the device's buffer), pause, restart, scroll to
   end, up/down the stack trace, soft-wrap, import, export, formatting, split, Proguard mapping,
-  screenshot, screen recording. Captures are saved to Downloads.
+  screenshot, screen recording. Captures are saved to Downloads. A recording cut short because Orca quit
+  is copied the next time the tab is open with that device connected.
 - Export writes `threadtime` text; import reads that and Android Studio's `.logcat` files.
 
 Level colors follow the editor color scheme chosen in Android Studio, edits included, and are read when

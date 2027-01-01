@@ -498,9 +498,10 @@ function showFile(name, text) {
 
 async function loadMapping(chosen) {
   const decoder = new TextDecoder()
+  const upload = `${view}-${Date.now()}-${Math.random()}`
   for (let at = 0; at < chosen.size || at === 0; at += UPLOAD_CHARS) {
     const text = decoder.decode(await chosen.slice(at, at + UPLOAD_CHARS).arrayBuffer(), { stream: true })
-    await ask('mapping', { name: chosen.name, text, first: at === 0, last: at + UPLOAD_CHARS >= chosen.size }).then(mapped)
+    await ask('mapping', { upload, name: chosen.name, text, first: at === 0, last: at + UPLOAD_CHARS >= chosen.size }).then(mapped)
   }
   mapping = chosen.name
 }
