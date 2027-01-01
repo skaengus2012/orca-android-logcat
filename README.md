@@ -27,6 +27,16 @@ adb is found from the plugin's `adb path` setting, `ANDROID_HOME`, the default S
 orca plugin install skaengus2012/orca-android-logcat
 ```
 
+The first run installs nothing: the plugin runs its own code, so Orca lists the access it asks for and
+prints the same command with an approval code. Check the list, then run that command:
+
+```sh
+orca plugin install skaengus2012/orca-android-logcat --approve <code Orca printed>
+```
+
+It asks to run its own Node.js process, which starts adb, and to keep its own storage and settings. The
+code belongs to that exact version, so use the one Orca prints for you.
+
 ## Open
 
 Pick **Logcat** in the tab bar's + menu or the command palette. It opens as an editor tab; drag the tab
