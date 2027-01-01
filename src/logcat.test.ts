@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
-import { compileQuery, countRows, deviceNames, firstDevice, nextFrame, parseFile, parseLine, Resume, studioCss, toText } from '../panel/logs.js'
+import { compileQuery, countRows, deviceNames, firstDevice, nextFrame, paced, parseFile, parseLine, Resume, studioCss, toText, trimTops } from '../panel/logs.js'
 import { createCapture, pngFrom, type Pending } from './capture'
 import { createMapping } from './mapping'
 import { parseDevices, parsePackages, takeFrames, uidNumber } from './adb'
@@ -87,6 +87,48 @@ test('steps through stack frames and counts wrapped rows', () => {
   assert.equal(countRows('', 100, 10, () => 20), 1)
   assert.equal(countRows('x'.repeat(21), 100, 10, () => 20), 3)
   assert.equal(countRows('한'.repeat(6), 100, 10, () => 20), 2)
+})
+
+test('trimmed rows keep the measured heights of the rest', () => {
+  assert.deepEqual(trimTops([0, 18, 54, 72, 126], 2), [0, 18, 72])
+  assert.deepEqual(trimTops([0, 18, 54], 2), [0])
+  assert.deepEqual(trimTops([0, 18, 54], 0), [0, 18, 54])
+  // Nothing measured (wrap is off), or less than what left.
+  assert.deepEqual(trimTops([0], 1_000), [0])
+  assert.deepEqual(trimTops([0, 18, 54], 3), [0])
+})
+
+test('the app list is asked for at most once per gap', async () => {
+  let runs = 0
+  const apps = paced(() => void runs++, 100)
+  for (let i = 0; i < 5; i++) apps.ask()
+  assert.equal(runs, 1)
+  // A device change does not wait, and starts the gap again.
+  apps.run()
+  assert.equal(runs, 2)
+  apps.ask()
+  assert.equal(runs, 2)
+  await sleep(130)
+  assert.equal(runs, 2)
+  apps.ask()
+  assert.equal(runs, 3)
+})
+
+test('coming back too soon asks once later, so a new uid is not missed', async () => {
+  let runs = 0
+  const apps = paced(() => void runs++, 100)
+  const check = () => apps.askLater(check)
+  check()
+  for (let i = 0; i < 5; i++) check()
+  assert.equal(runs, 1)
+  await sleep(160)
+  assert.equal(runs, 2)
+  // Another run meanwhile already has the answer.
+  check()
+  apps.run()
+  assert.equal(runs, 3)
+  await sleep(160)
+  assert.equal(runs, 3)
 })
 
 test('retraces obfuscated traces', () => {

@@ -1,4 +1,4 @@
-import { clockText, compileQuery, countRows, deviceNames, display, firstDevice, isFrame, nextFrame, parseFile, parseLine, Resume, studioCss, tagHue, toText } from './logs.js'
+import { clockText, compileQuery, countRows, deviceNames, display, firstDevice, isFrame, nextFrame, paced, parseFile, parseLine, Resume, studioCss, tagHue, toText, trimTops } from './logs.js'
 import { icons, t } from './text.js'
 
 const ROW = 18
@@ -7,6 +7,10 @@ const MAX_ENTRIES = 10_000
 const TRIM = 1_000
 /** One message holds 1 MiB of JSON, and escaping can grow the text. */
 const UPLOAD_CHARS = 250_000
+/** Reaching for the app list, or coming back to the panel, asks the device at most this often. */
+const APPS_MS = 5_000
+/** Focus and visibility change together: wait this long for the other one. */
+const COLORS_MS = 100
 const STANDARD = { time: true, date: false, process: true, thread: true, tag: true, level: true }
 const COMPACT = { ...STANDARD, time: false, process: false }
 
@@ -72,7 +76,7 @@ function append(text) {
     const height = topOf(gone)
     entries.splice(0, excess)
     if (matches) shown.splice(0, gone)
-    tops = [0]
+    tops = trimTops(tops, gone)
     // Keep what the person is reading in place.
     if (!follow) list.scrollTop -= height
   }
@@ -346,11 +350,9 @@ async function pullLoop(signal) {
 
     if (out.status === 'ended' || out.status === 'no-adb' || out.status === 'no-package') {
       await sleep(Math.min(1000 * 2 ** failures++, 30_000), signal)
-    } else {
-      if (out.text) failures = 0
-      // No frames, no pulls: if Orca stops painting this panel, the worker's lease runs out.
-      await new Promise(requestAnimationFrame)
-    }
+    } else if (out.text) failures = 0
+    // No frames, no pulls: if Orca stops painting this panel, the worker's lease runs out.
+    await new Promise(requestAnimationFrame)
   }
 }
 
@@ -406,7 +408,7 @@ function setDevices(next) {
       stream = crypto.randomUUID()
       setEntries([])
     }
-    if (appsOf !== chosen.serial) void loadApps()
+    if (appsOf !== chosen.serial) apps.run()
   } else appsOf = null
   refs.device.value = used?.serial ?? devices[0]?.serial ?? ''
 }
@@ -432,14 +434,15 @@ async function loadApps() {
   const { serial } = prefs
   appsOf = serial
   try {
-    const apps = await orca.plugin.request('logcat.packages', { serial })
+    const found = await orca.plugin.request('logcat.packages', { serial })
     if (serial !== prefs.serial) return
-    drawApps(apps)
+    drawApps(found)
   } catch {
     appsOf = null
     // The device left or is still booting; the next device change or focus asks again.
   }
 }
+const apps = paced(loadApps, APPS_MS)
 
 const connected = () => devices.some((d) => d.serial === prefs.serial && d.state === 'device')
 refs.device.onchange = (event) => {
@@ -447,13 +450,15 @@ refs.device.onchange = (event) => {
   used = devices.find((d) => d.serial === prefs.serial) ?? used
   save()
   restart()
-  void loadApps()
+  apps.run()
 }
 refs.app.onchange = (event) => { prefs.pkg = event.target.value || null; save(); restart() }
 // Newly installed apps: refresh when the person reaches for the list, never on a timer.
-refs.app.onpointerenter = () => { if (connected()) void loadApps() }
+refs.app.onpointerenter = () => { if (connected()) apps.ask() }
 // The app may have been installed again meanwhile; asking lets the worker notice its new uid.
-addEventListener('focus', () => { if (prefs.pkg && loop && connected()) void loadApps() }, { signal: away.signal })
+// Too soon after the last time, it asks later instead, and only once the panel is painted.
+const checkApp = () => { if (prefs.pkg && loop && connected()) apps.askLater(() => requestAnimationFrame(checkApp)) }
+addEventListener('focus', checkApp, { signal: away.signal })
 refs.level.onchange = (event) => { prefs.level = event.target.value; save(); restart() }
 
 let typing
@@ -672,8 +677,13 @@ async function loadColors() {
   }
 }
 void loadColors()
-addEventListener('focus', loadColors)
-document.addEventListener('visibilitychange', () => { if (!document.hidden) void loadColors() })
+let coloring
+function reloadColors() {
+  clearTimeout(coloring)
+  coloring = setTimeout(loadColors, COLORS_MS)
+}
+addEventListener('focus', reloadColors)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reloadColors() })
 
 // ---- One pane, or two when split ----
 let second = null
