@@ -2,9 +2,21 @@
   "manifestVersion": 2,
   "id": "android-logcat",
   "name": "android Logcat",
-  "version": "0.3.1",
-  "description": "Android Studio style Logcat in an editor tab. Streams from adb only while the tab is visible.",
+  "version": "0.3.2",
+  "description": "Live Android Logcat in an Orca editor tab. Stream adb logs, filter by device, app, level, tag, message or PID, inspect crash traces, and capture screenshots or screen recordings.",
   "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/marketplace-cover.png",
+    "alt": "Android Logcat in Orca, with device and app filters, colored live logs, and a crash stack trace."
+  },
+  "screenshots": [
+    {
+      "path": "assets/marketplace-light.png",
+      "alt": "Android Logcat shown in a light Orca editor, with app and level filters, live logs, and a crash stack trace.",
+      "caption": "The same Logcat view in a light theme",
+      "theme": "light"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.291"
   },

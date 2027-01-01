@@ -1,6 +1,6 @@
 # android Logcat
 
-Android Studio style Logcat in an Orca editor tab, streamed with `adb logcat`.
+Live Android Logcat in an Orca editor tab. Stream `adb logcat`, filter by device, app, level, tag, message or PID, inspect crash traces, and capture screenshots or screen recordings.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png" />
