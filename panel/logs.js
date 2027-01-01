@@ -157,6 +157,40 @@ export function countRows(message, width, charWidth, widthOf) {
   return rows
 }
 
+/** Row tops, possibly not all measured yet, after the first `gone` rows left. */
+export function trimTops(tops, gone) {
+  const height = tops[gone]
+  return height === undefined ? [0] : tops.slice(gone).map((top) => top - height)
+}
+
+/** Spaces out `work`: `run` is always at once, the others keep `gap` ms from the last time. */
+export function paced(work, gap) {
+  let last = -Infinity
+  let timer = null
+  const left = () => last + gap - performance.now()
+  const run = () => {
+    clearTimeout(timer)
+    timer = null
+    last = performance.now()
+    void work()
+  }
+  return {
+    run,
+    /** Too soon, it does nothing. */
+    ask() {
+      if (left() <= 0) run()
+    },
+    /** Too soon, it calls `again` once when the gap is over, unless `work` ran meanwhile. */
+    askLater(again) {
+      if (left() <= 0) return run()
+      timer ??= setTimeout(() => {
+        timer = null
+        again()
+      }, left())
+    }
+  }
+}
+
 /** CSS for the colors set in Android Studio, for the matching light or dark Orca theme. */
 export function studioCss(colors) {
   if (!colors) return ''

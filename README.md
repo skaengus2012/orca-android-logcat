@@ -50,7 +50,7 @@ The tab is an empty `.logcat` file in the workspace; delete it or ignore it in G
 ## Power use
 
 adb runs only while the tab is on screen. It keeps one `logcat.pull` request waiting; when
-they stop (tab switched or closed, window hidden or covered, paused), the worker kills its adb
+they stop (tab switched or closed, window hidden or minimized, paused), the worker kills its adb
 processes within about 6 seconds. Showing the tab again reads what was missed from the device's
 own buffer. Devices are watched with `adb track-devices`, not polled. A screen
 recording is the exception: it goes on while hidden, for at most 3 minutes. The shared adb server is left
