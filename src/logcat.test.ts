@@ -19,6 +19,15 @@ test('parses logcat lines', () => {
   assert.equal(parseLine('--------- beginning of main'), null)
 })
 
+test('hostile lines do not stall parsing', () => {
+  const spaces = ' '.repeat(4_000)
+  const at = Date.now()
+  assert.equal(parseLine(`1.000  1  1 E ${spaces}x`), null)
+  assert.throws(() => parseFile(`01-01 10:00:00.000  1  1 E ${spaces}x`), /No logcat lines/)
+  for (let i = 0; i < 200; i++) assert.equal(parseLine(`1.000  1  1 E x${spaces}y: hi`)?.message, 'hi')
+  assert.ok(Date.now() - at < 500)
+})
+
 test('filters like Android Studio', () => {
   const entry = parseLine('1.000  7  7 D OkHttp  : GET /users 200')!
   const matches = (query: string) => compileQuery(query)?.(entry) ?? true

@@ -1,13 +1,23 @@
 // Parsing and filtering, free of the DOM so they can be tested in Node.
 
-const LINE = /^\s*(\d+\.\d+)\s+(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*: (.*)$/
+const HEADER = /^\s*(\d+\.\d+)\s+(\d+)\s+(\d+)\s+([VDIWEFA])\s/
+
+/**
+ * Splits `tag   : message` at its first `: `. Not a regular expression: any app on the phone picks
+ * its tag, and one full of spaces made the pattern retry for seconds.
+ */
+function splitTag(rest) {
+  const at = `${rest} `.indexOf(': ')
+  return at < 0 ? null : { tag: rest.slice(0, at).trim(), message: rest.slice(at + 2) }
+}
 
 /** One `logcat -v threadtime -v epoch` line, or null for `--------- beginning of main`. */
 export function parseLine(line) {
-  const match = LINE.exec(line) ?? LINE.exec(line + ' ')
-  if (!match) return null
-  const [, time, pid, tid, level, tag, message] = match
-  return { time, pid, tid, level: level === 'A' ? 'F' : level, tag, message }
+  const match = HEADER.exec(line)
+  const rest = match && splitTag(line.slice(match[0].length))
+  if (!rest) return null
+  const [, time, pid, tid, level] = match
+  return { time, pid, tid, level: level === 'A' ? 'F' : level, ...rest }
 }
 
 /**
@@ -76,7 +86,7 @@ export class Resume {
   }
 }
 
-const THREADTIME = /^(?:(\d{4})-)?(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3})\d*\s+(?:\w+\s+)?(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*: (.*)$/
+const THREADTIME = /^(?:(\d{4})-)?(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3})\d*\s+(?:\w+\s+)?(\d+)\s+(\d+)\s+([VDIWEFA])\s/
 
 /** Reads Android Studio's `.logcat` JSON, `logcat -v threadtime` text, or `-v epoch` text. */
 export function parseFile(text, year = new Date().getFullYear()) {
@@ -91,15 +101,16 @@ export function parseFile(text, year = new Date().getFullYear()) {
   }
   const entries = []
   for (const line of text.split(/\r?\n/)) {
-    const match = THREADTIME.exec(line) ?? THREADTIME.exec(line + ' ')
-    if (!match) {
+    const match = THREADTIME.exec(line)
+    const rest = match && splitTag(line.slice(match[0].length))
+    if (!rest) {
       const entry = parseLine(line)
       if (entry) entries.push(entry)
       continue
     }
-    const [, y, month, day, hour, minute, second, ms, pid, tid, level, tag, message] = match
+    const [, y, month, day, hour, minute, second, ms, pid, tid, level] = match
     const at = new Date(Number(y ?? year), month - 1, day, hour, minute, second).getTime() / 1000
-    entries.push({ time: `${at}.${ms}`, pid, tid, level: level === 'A' ? 'F' : level, tag, message })
+    entries.push({ time: `${at}.${ms}`, pid, tid, level: level === 'A' ? 'F' : level, ...rest })
   }
   if (!entries.length) throw new Error('No logcat lines in this file')
   return entries

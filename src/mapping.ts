@@ -1,12 +1,14 @@
 // Keeps the loaded Proguard mapping in a temporary file, so it outlives the panel and the worker.
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { Mapping } from './retrace'
 
 export function createMapping(orca: OrcaWorkerApi) {
-  const dir = join(tmpdir(), 'orca-android-logcat')
+  // Linux shares /tmp between accounts, and a mapping gives away an app's original names.
+  const base = process.platform === 'linux' ? (process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache')) : tmpdir()
+  const dir = join(base, 'orca-android-logcat')
   const file = join(dir, 'mapping.txt')
   const partial = `${file}.part`
   let name: string | null = null
@@ -43,7 +45,7 @@ export function createMapping(orca: OrcaWorkerApi) {
         await rm(file, { force: true })
         return
       }
-      await mkdir(dir, { recursive: true })
+      await mkdir(dir, { recursive: true, mode: 0o700 })
       await (part.first ? writeFile : appendFile)(partial, part.text)
       if (!part.last) return
       const text = await readFile(partial, 'utf8')
