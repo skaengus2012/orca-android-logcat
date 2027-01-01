@@ -457,7 +457,12 @@ refs.app.onchange = (event) => { prefs.pkg = event.target.value || null; save();
 refs.app.onpointerenter = () => { if (connected()) apps.ask() }
 // The app may have been installed again meanwhile; asking lets the worker notice its new uid.
 // Too soon after the last time, it asks later instead, and only once the panel is painted.
-const checkApp = () => { if (prefs.pkg && loop && connected()) apps.askLater(() => requestAnimationFrame(checkApp)) }
+// A frame still waiting from a hidden panel is dropped: this check takes its place.
+let checkFrame = 0
+const checkApp = () => {
+  cancelAnimationFrame(checkFrame)
+  if (prefs.pkg && loop && connected()) apps.askLater(() => { checkFrame = requestAnimationFrame(checkApp) })
+}
 addEventListener('focus', checkApp, { signal: away.signal })
 refs.level.onchange = (event) => { prefs.level = event.target.value; save(); restart() }
 
