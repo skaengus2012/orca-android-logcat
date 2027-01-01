@@ -40,3 +40,7 @@ orca plugin test .
 orca plugin dev watch .
 orca plugin install .   # after changes, to update the installed copy
 ```
+
+## License
+
+[MIT](LICENSE)

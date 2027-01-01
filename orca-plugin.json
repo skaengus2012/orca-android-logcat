@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "android-logcat",
   "name": "android Logcat",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Android Studio style Logcat in the sidebar. Streams from adb only while the panel is visible.",
   "icon": "assets/icon.png",
   "engines": {
@@ -45,5 +45,6 @@
       "kind": "settings:own"
     }
   ],
-  "repository": "https://github.com/skaengus2012/orca-android-logcat"
+  "repository": "https://github.com/skaengus2012/orca-android-logcat",
+  "license": "MIT"
 }
