@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "android-logcat",
   "name": "android Logcat",
-  "version": "0.2.7",
-  "description": "Android Studio style Logcat in the sidebar. Streams from adb only while the panel is visible.",
+  "version": "0.3.0",
+  "description": "Android Studio style Logcat in an editor tab. Streams from adb only while the tab is visible.",
   "icon": "assets/icon.png",
   "engines": {
     "orca": ">=1.4.291"
@@ -12,20 +12,6 @@
   "pluginApi": 1,
   "main": "src/worker.ts",
   "contributes": {
-    "panels": [
-      {
-        "id": "logcat",
-        "title": "android Logcat",
-        "icon": {
-          "path": "M9 11V5L12.5 7.5H17.5L21 5V14.5C21 17.3 18.5 19.5 15 19.5C13.2 19.5 11.7 19 10.6 18M4 11H9M2 14.5H10M5 18H10.6M13 11.3V12.3M17.3 11.3V12.3M13.4 15.3Q14.3 16.3 15.15 15.3Q16 16.3 16.9 15.3",
-          "viewBox": "0 0 24 24",
-          "mode": "stroke"
-        },
-        "entry": "panel/index.html",
-        "ui": "html",
-        "whenHidden": "close"
-      }
-    ],
     "settings": [
       {
         "key": "adbPath",
@@ -34,6 +20,24 @@
         "type": "string",
         "default": "",
         "placeholder": "/path/to/platform-tools/adb"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "logcat",
+        "title": "Logcat",
+        "extensions": [
+          ".logcat"
+        ],
+        "entry": "panel/index.html",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "logcat",
+        "title": "Logcat",
+        "extension": ".logcat"
       }
     ]
   },

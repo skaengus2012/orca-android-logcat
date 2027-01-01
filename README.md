@@ -1,12 +1,10 @@
 # android Logcat
 
-**English** | [한국어](README.ko.md)
-
-Android Studio style Logcat in Orca's right sidebar, streamed with `adb logcat`.
+Android Studio style Logcat in an Orca editor tab, streamed with `adb logcat`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png" />
-  <img src="docs/screenshot-light.png" width="880" alt="The Logcat panel: device, app and level pickers, a filter, the toolbar, colored log lines and the stack trace of a selected crash" />
+  <img src="docs/screenshot-light.png" width="880" alt="The Logcat tab: device, app and level pickers, a filter, the toolbar, colored log lines and the stack trace of a selected crash" />
 </picture>
 
 - Device, app and minimum level pickers. App and level are filtered on the device.
@@ -19,7 +17,7 @@ Android Studio style Logcat in Orca's right sidebar, streamed with `adb logcat`.
 - Export writes `threadtime` text; import reads that and Android Studio's `.logcat` files.
 
 Level colors follow the editor color scheme chosen in Android Studio, edits included, and are read when
-the panel opens or regains focus. Without edits they are Android Studio's defaults.
+the tab opens or regains focus. Without edits they are Android Studio's defaults.
 
 adb is found from the plugin's `adb path` setting, `ANDROID_HOME`, the default SDK folder or `PATH`.
 
@@ -29,11 +27,20 @@ adb is found from the plugin's `adb path` setting, `ANDROID_HOME`, the default S
 orca plugin install skaengus2012/orca-android-logcat
 ```
 
+## Open
+
+Pick **Logcat** in the tab bar's + menu or the command palette. It opens as an editor tab; drag the tab
+to the bottom edge of the editor area to dock it there, as in Android Studio. Low and wide, the pickers
+and filter share one row and details open beside the log.
+
+The tab is an empty `.logcat` file in the workspace; delete it or ignore it in Git as you like. A
+`.logcat` file with logs, such as Android Studio's export, opens with those logs.
+
 ## Power use
 
-adb runs only while the panel is on screen. The panel keeps one `logcat.pull` request waiting; when
-they stop (tab switched, sidebar closed, window hidden or covered, paused), the worker kills its adb
-processes within about 6 seconds. Showing the panel again reads what was missed from the device's
+adb runs only while the tab is on screen. It keeps one `logcat.pull` request waiting; when
+they stop (tab switched or closed, window hidden or covered, paused), the worker kills its adb
+processes within about 6 seconds. Showing the tab again reads what was missed from the device's
 own buffer. Devices are watched with `adb track-devices`, not polled. A screen
 recording is the exception: it goes on while hidden, for at most 3 minutes. The shared adb server is left
 running, since Android Studio uses it too.

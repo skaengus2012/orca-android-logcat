@@ -226,8 +226,18 @@ list.addEventListener('scroll', () => {
   follow = atEnd
   invalidate()
 }, { passive: true })
-const resizes = new ResizeObserver(invalidate)
+/** Wide and low, as under an editor: one row of pickers, the detail beside the log, more toolbar columns. */
+function arrange() {
+  root.classList.toggle('wide', root.clientWidth >= 700 && root.clientWidth > root.clientHeight * 1.4)
+  const tall = [...refs.tools.children].reduce((sum, el) => sum + (el.tagName === 'HR' ? 9 : 28), 8)
+  const columns = Math.min(4, Math.ceil(tall / Math.max(60, refs.tools.clientHeight)))
+  refs.tools.style.width = `${columns * 28 + 7}px`
+  refs.tools.classList.toggle('columns', columns > 1)
+  invalidate()
+}
+const resizes = new ResizeObserver(arrange)
 resizes.observe(list)
+resizes.observe(root)
 
 // ---- Detail: the whole message, with its other lines (a stack trace) ----
 function select(entry) {
@@ -345,7 +355,7 @@ async function pullLoop(signal) {
 }
 
 function show({ status, message, saved, failed, ...out }) {
-  problem = { waiting: t.noDevice, 'no-adb': t.noAdb, 'no-package': t.noPackage + message, ended: message }[status] ?? ''
+  problem = { waiting: connected() ? '' : t.noDevice, 'no-adb': t.noAdb, 'no-package': t.noPackage + message, ended: message }[status] ?? ''
   state = { ok: t.streaming, ended: t.retrying, 'no-adb': t.noAdb, 'no-package': t.noPackage + message }[status] ?? t.waiting
   if ('recording' in out) mapping = out.mapping
   captured({ recording: out.recording ?? null, saved, failed })
@@ -476,9 +486,10 @@ refs.file.onchange = () => {
   if (chosen) void attempt(() => onFile(chosen))()
 }
 
-async function importFile(chosen) {
-  const parsed = parseFile(await chosen.text())
-  file = chosen.name
+const importFile = async (chosen) => showFile(chosen.name, await chosen.text())
+function showFile(name, text) {
+  const parsed = parseFile(text)
+  file = name
   sync()
   setEntries(parsed)
   follow = false
@@ -635,6 +646,7 @@ applyQuery()
 sync()
 return {
   redraw: invalidate,
+  showFile: (name, text) => attempt(() => showFile(name, text))(),
   close() {
     away.abort()
     loop?.abort()
@@ -681,3 +693,9 @@ async function toggleSplit() {
 }
 const first = await createPane('a', 'prefs', toggleSplit)
 if (await orca.storage.get('split')) await toggleSplit()
+
+// An empty .logcat file is a live Logcat; one with logs, such as Android Studio's export, shows those.
+// The file is only read: nothing here edits it.
+orca.document.onDidChange(({ content }) => {
+  if (content.kind === 'text' && content.text.trim()) void first.showFile('.logcat', content.text)
+})
